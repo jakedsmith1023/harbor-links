@@ -1,0 +1,471 @@
+'use strict';
+// Screens (home, settings, game, and the menus in screens.js), overlays (pause, scorecard), input
+// routing and the main loop.
+
+let screen = 'home', overlay = null;
+const menuButtons = [...document.querySelectorAll('#home [data-go]')];
+const PANELS = ['splash', 'home', 'settings', 'pause', 'card', 'verTag', 'iosTip', 'creator', 'shop', 'awards', 'career', 'coursePick', 'coinBadge', 'hotd', 'h2h', 'practice', 'clubhouse', 'statsScreen'];
+function hideAll() { PANELS.forEach(id => { $(id).hidden = true; }); closeMenu(); if (!tut.on) $('coach').hidden = true; }
+// the board is laid out differently in the game (side columns for the controls), so refit on every change
+function setScreen(s) {
+  if (screen === 'game' && s !== 'game' && s !== 'splash') {         // leaving a round for a menu: put the game away
+    $('controls').hidden = true; gameInterrupt(); clearWord(); Sound.setDuck(false); Sound.play('home');
+  }
+  screen = s; fitCanvas();
+}
+function goHome() {
+  setScreen('home'); overlay = null; hideAll(); game.career = null;
+  $('home').hidden = false; $('verTag').hidden = false; $('coinBadge').hidden = false; $('controls').hidden = true;
+  gameInterrupt(); clearWord(); Sound.setDuck(false); Sound.play('home'); refreshCoins();
+  const best = profile.records.round_meadow;
+  $('best').textContent = best != null ? `Best round at Willow Brook: ${best} (${toPar(best - coursePar(COURSES.meadow))})` : '';
+  $('iosTip').hidden = !(isIOS && !standalone && !save.iosTipDone);
+  menuButtons[0].focus();
+}
+// the lesson is over: straight to the clubhouse menu
+function afterIntro() { goHome(); }
+
+/* ---------- the title screen: the course loads, then any key (or a tap) starts, which also lets the sound play ---------- */
+let splashReady = false;
+function bootSplash() {
+  setScreen('splash'); hideAll(); $('splash').hidden = false; $('controls').hidden = true;
+  $('splashGo').textContent = touchMode ? 'Tap to start' : 'Press any key to start';
+  const t0 = performance.now(), dur = 1400;
+  // warm up the first hole's turf while the bar fills, so the lesson opens without a stall
+  setTimeout(() => { try { turfFor(COURSES.meadow.holes[0]); } catch (e) { /* drawn on demand anyway */ } }, 50);
+  const tick = () => {
+    const k = Math.min(1, (performance.now() - t0) / dur);
+    $('loadBar').style.width = `${Math.round(100 * (1 - (1 - k) ** 2))}%`;
+    if (k < 1) return requestAnimationFrame(tick);
+    $('loadBar').style.width = '100%'; splashReady = true; $('splashGo').hidden = false;
+  };
+  requestAnimationFrame(tick);
+}
+function splashStart() {
+  if (!splashReady) return;
+  splashReady = false; Sound.init(); Sound.ui();
+  if (!save.tutorialDone) { goFull(); tutStart(); } else goHome();
+}
+$('splash').addEventListener('pointerdown', e => { e.preventDefault(); splashStart(); });
+// iPhone Safari can't go full screen from a web page; added to the Home Screen it opens with no browser bars
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+$('iosTipX').onclick = () => { save.iosTipDone = true; writeSave(); $('iosTip').hidden = true; };
+function goSettings() { setScreen('settings'); hideAll(); $('settings').hidden = false; fillSettings(); $('settings').scrollTop = 0; $('backBpm').focus(); }
+// mode: 'range', 'round' (arg: the course; players: friends on this device) or 'career' (arg: the event)
+function goGame(mode, arg, players, range, extra) {
+  lastGame = [mode, arg, players, range];
+  setScreen('game'); overlay = null; hideAll(); $('controls').hidden = false; clearWord();
+  metroOn = settings.metronome; applyGear(); refreshCoins();
+  if (document.activeElement) document.activeElement.blur();
+  if (tut.on && mode !== 'range') tutEnd(false);
+  Object.assign(game, { career: null, drill: null, challenge: null, allow: null, hotd: null, h2h: null, windSeed: null }); $('coach').hidden = true;
+  if (mode === 'range') startRange();
+  else if (mode === 'career' && EVENTS[arg].type === 'lesson') { startRange(); lessonBegin(arg); }
+  else if (mode === 'career') {
+    careerBegin(arg); const ev = game.career.ev; startRound(ev.course, careerPlayers(ev), ev.holes);
+    setSub(ev.type === 'bet' ? `${ev.name.toUpperCase()} · ${game.career.wager ? game.career.wager + ' COINS' : 'NO COINS'} ON ${ev.holes[1]} HOLES` : isMatchEv(ev) ? `${ev.name.toUpperCase()} · MATCH PLAY VS ${ev.opp.toUpperCase()}`
+      : ev.type === 'team' ? `VS ${RIVALS[ev.school][0].toUpperCase()} · #${profile.career.seed || ev.teamSize} SEED · LOW ${TEAM_COUNT} COUNT` : ev.type === 'tryout' ? `${ev.name.toUpperCase()} · TOP ${ev.spots} OF ${ev.field}` : `${ev.name.toUpperCase()} · ${ev.qual ? `TOP ${ev.cut} GO TO STATE` : `TOP ${ev.cut} MEDAL`}`);
+  }
+  else { if (extra) Object.assign(game, extra); startRound(arg, players, range); }
+  syncControls();
+}
+let lastGame = null;
+const toPar = d => d === 0 ? 'E' : d > 0 ? `+${d}` : `${d}`;
+
+menuButtons.forEach(b => b.onclick = () => homeGo(b.dataset.go));
+// the career, the Hole of the Day and Head to Head need a player (a name and a golfer): make one first
+const NEEDS_PLAYER = ['career', 'hotd', 'h2h'];
+function homeGo(g, quiet) {
+  Sound.init(); if (!quiet) Sound.ui();
+  backTo = 'home';
+  if (NEEDS_PLAYER.includes(g) && !profile.created) return goCreator(true, g);
+  if (g === 'career') goCareer(); else if (g === 'round') goCoursePick(); else if (g === 'hotd') goHotd(); else if (g === 'h2h') goH2h();
+  else if (g === 'skills' || g === 'practice') goPractice(); else if (g === 'clubhouse') goClubhouse();
+  else if (g === 'range') { goFull(); goGame('range'); }
+}
+// the clubhouse: the shop, your golfer, your awards and the settings (their Back comes back here)
+let backTo = 'home';
+function goClubhouse() {
+  setScreen('clubhouse'); hideAll(); $('clubhouse').hidden = false; $('coinBadge').hidden = false; backTo = 'home';
+  $('clubhouse').querySelector('[data-club]').focus();
+}
+document.querySelectorAll('#clubhouse [data-club]').forEach(b => b.onclick = () => {
+  Sound.ui(); const g = b.dataset.club; backTo = 'clubhouse';
+  if (g === 'shop') goShop(); else if (g === 'creator') goCreator(!profile.created); else if (g === 'awards') goAwards(); else if (g === 'stats') goStats(); else goSettings();
+});
+// Back, the × in the corner and Escape all leave a screen without changing anything
+function goBack() { Sound.ui(); if (screen === 'creator') draftLook = null; if (screen === 'career' && !$('calView').hidden) return showHub('hub'); if (backTo === 'clubhouse' && screen !== 'clubhouse') goClubhouse(); else if (backTo === 'career' && screen !== 'career') goCareer(); else goHome(); }
+document.querySelectorAll('.screen .back').forEach(b => b.onclick = goBack);
+document.querySelectorAll('#stage > .screen:not(#home):not(#splash) > .panel').forEach(p => {
+  if (p.closest('#card') || p.closest('#pause')) return;
+  const x = document.createElement('button'); x.className = 'xclose'; x.setAttribute('aria-label', 'Close'); x.textContent = '×';
+  x.onclick = goBack; p.prepend(x);
+});
+// on phones and tablets, playing goes full screen and sideways where the browser allows it (not iPhone Safari)
+function goFull() {
+  if (!touchMode || document.fullscreenElement) return;
+  const el = document.documentElement;
+  if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => window.screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
+}
+addEventListener('fullscreenchange', () => { fitKey = ''; fitCanvas(); });
+
+/* ---------- settings ---------- */
+const S_FMT = { backBpm: v => `${v} bpm`, downBpm: v => `${v} bpm`, music: v => `${Math.round(v * 100)}%`, sfx: v => `${Math.round(v * 100)}%` };
+function fillSettings() {
+  for (const k in S_FMT) $(k).value = settings[k];
+  $('metroDefault').checked = settings.metronome;
+  $('colorblind').checked = settings.colorblind;
+  $('gfx').value = settings.gfx;
+  renderKeys();
+  renderSettings();
+}
+function renderSettings() {
+  for (const k in S_FMT) $(k + 'Out').textContent = S_FMT[k](settings[k]);
+  const r = settings.downBpm / settings.backBpm;
+  const st = save.stats;
+  const n = (v, one, many = one + 's') => `${v} ${v === 1 ? one : many}`;
+  $('stats').textContent = `${n(st.rounds, 'round')} · ${n(st.holes, 'hole')} · ${n(st.swings, 'swing')} · ${n(st.perfect, 'Tempo Time')}`;
+  $('ver').textContent = `Tempo Tees ${STAGE} · version ${VERSION}`;
+  $('ratio').textContent = `Full backswing ${(DOWN_CLICKS * 60 / settings.backBpm).toFixed(1)} s · a downswing tap every ${Math.round(60000 / settings.downBpm)} ms · ${r.toFixed(1)} : 1 (tour swings are about 3 : 1)`;
+}
+for (const k in S_FMT) $(k).oninput = () => { settings[k] = +$(k).value; saveSettings(); Sound.volumes(); renderSettings(); };
+$('metroDefault').onchange = () => { settings.metronome = metroOn = $('metroDefault').checked; saveSettings(); };
+$('colorblind').onchange = () => { settings.colorblind = $('colorblind').checked; saveSettings(); applyPalette(); };
+$('gfx').onchange = () => { settings.gfx = $('gfx').value; perfCap = 2; perfLow = false; saveSettings(); fitKey = ''; fitCanvas(); };
+$('resetSettings').onclick = () => { Object.assign(settings, defaultSettings()); saveSettings(); Sound.volumes(); applyPalette(); fillSettings(); };
+$('replayTut').onclick = () => { Sound.ui(); tutStart(); };
+
+/* ---------- key remapping ---------- */
+let capturing = null;                      // the action waiting for its new key
+function renderKeys() {
+  $('keyList').innerHTML = KEY_ACTIONS.map(([a, name]) =>
+    `<div class="keyrow"><span>${name}</span><button data-act="${a}" class="keybtn${capturing === a ? ' wait' : ''}">${capturing === a ? 'Press a key…' : keyName(settings.keys[a])}</button></div>`).join('');
+  $('keyList').querySelectorAll('.keybtn').forEach(b => b.onclick = () => { capturing = capturing === b.dataset.act ? null : b.dataset.act; renderKeys(); if (capturing) $('keyList').querySelector('.wait').focus(); });
+}
+// the next key press goes to the action being set; if another action had that key, they swap
+function captureKey(e) {
+  e.preventDefault();
+  const a = capturing; capturing = null;
+  if (!(e.key === 'Escape' && a !== 'pause') && !['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, other = Object.keys(settings.keys).find(x => x !== a && sameKey(settings.keys[x], k));
+    if (other) settings.keys[other] = settings.keys[a];
+    settings.keys[a] = k; saveSettings(); Sound.ui();
+  }
+  renderKeys(); syncControls();
+}
+$('resetKeys').onclick = () => { settings.keys = Object.assign({}, DEFAULT_KEYS); capturing = null; saveSettings(); renderKeys(); syncControls(); };
+const sameKey = (a, b) => a.toLowerCase() === b.toLowerCase();
+// the game reads the default keys; a rebound key stands in for its action's default
+function mapKey(e) {
+  for (const [a, , def] of KEY_ACTIONS) {
+    const k = settings.keys[a];
+    if (k !== def && sameKey(e.key, k)) return { key: def, repeat: e.repeat, preventDefault: () => e.preventDefault() };
+  }
+  // a default key that now belongs to another action does nothing on its own
+  for (const [a, , def] of KEY_ACTIONS) if (settings.keys[a] !== def && sameKey(e.key, def) && def !== 'Enter' && def !== 'Escape') return null;
+  return e;
+}
+$('settingsBack').onclick = goBack;
+
+/* ---------- pause and scorecard ---------- */
+// show the end-of-round (or event, or challenge) card; with skill points to spend it offers the Skills screen
+function cardOpen() {
+  overlay = 'card'; $('card').hidden = false;
+  const b = $('cardSkills'); b.hidden = !(profile.sp > 0 && !tut.on);
+  b.textContent = `Spend ${profile.sp} skill point${profile.sp === 1 ? '' : 's'}`;
+  $('cardNext').focus();
+}
+$('cardSkills').onclick = () => { Sound.ui(); overlay = null; $('card').hidden = true; backTo = game.career ? 'career' : 'home'; goPractice(); setTimeout(() => $('skillList').scrollIntoView({ block: 'start' }), 30); };
+function pauseGame() {
+  if (gameBusy()) return;               // let the ball finish first
+  gameInterrupt();
+  overlay = 'pause'; $('pause').hidden = false; $('resume').focus();
+  $('restart').hidden = !!(game.hotd || game.h2h || (game.career && game.career.ev.type !== 'lesson'));           // no free do-overs in competition
+  $('restart').textContent = game.challenge ? 'Restart challenge' : game.mode === 'range' ? 'Restart practice' : game.career && game.career.ev.type === 'lesson' ? 'Restart lesson' : game.career && isMatchEv(game.career.ev) ? 'Restart match' : game.players && game.players.length > 1 ? 'Restart match' : 'Restart round';
+}
+function resumeGame() { overlay = null; $('pause').hidden = true; document.activeElement.blur(); }
+$('resume').onclick = resumeGame;
+// start this round (or match, or range session) over from the first tee
+$('restart').onclick = () => {
+  if (!lastGame) return; $('pause').hidden = true; const [m, a, pl, rg] = lastGame;
+  if (m === 'challenge') return challengeStart(a);
+  goGame(m, a, pl && pl.map(p => ({ name: p.name, look: p.look, me: p.me, cpu: p.cpu })), rg);
+};
+$('quit').onclick = () => { if (tut.on) tutEnd(); goHome(); };
+$('menuBtn').onclick = e => { e.currentTarget.blur(); pauseGame(); };
+
+let cardActs = {};
+function openCard() {
+  hideWord();
+  const holes = game.holes, last = game.holeIdx === holes.length - 1, n = game.scores.length, car = game.career;
+  const cls = d => d <= -2 ? 'eagle' : d === -1 ? 'birdie' : d === 0 ? 'par' : d === 1 ? 'bogey' : 'double';
+  const many = game.players.length > 1, sum = a => a.reduce((x, y) => x + (y || 0), 0);
+  const total = game.scores.reduce((a, b) => a + b, 0), parPlayed = holes.slice(0, n).reduce((a, h) => a + h.par, 0), tp = total - parPlayed;
+  // a real card: the front nine (Out), the back nine (In) and any extra holes, each with its subtotal
+  const parts = [];
+  for (let a = 0; a < holes.length; a += 9) parts.push([a, Math.min(holes.length, a + 9)]);
+  const full = game.holeBase === 0 && game.regHoles === 18, subName = a => holes.length <= 9 ? 'Total' : full && a === 0 ? 'Out' : full && a === 9 ? 'In' : a >= game.regHoles ? 'Extra' : 'Sub';
+  $('cardTable').innerHTML = parts.map(([a, b], k) => {
+    const last = k === parts.length - 1, hs = holes.slice(a, b);
+    let html = `<tr class="hd"><th>Hole</th>${hs.map((h, i) => `<td>${holeNum(a + i)}</td>`).join('')}<td>${subName(a)}</td>${last && parts.length > 1 ? '<td>Total</td>' : ''}</tr>`;
+    html += `<tr><th>Par</th>${hs.map(h => `<td>${h.par}</td>`).join('')}<td>${hs.reduce((x, h) => x + h.par, 0)}</td>${last && parts.length > 1 ? `<td>${parPlayed}</td>` : ''}</tr>`;
+    html += game.players.map(p => `<tr><th>${many ? esc(p.name) : 'You'}</th>${hs.map((h, i) => { const v = p.scores[a + i]; return `<td>${v == null ? '' : `<span class="sc ${cls(v - h.par)}">${v}</span>`}</td>`; }).join('')}<td><b>${sum(p.scores.slice(a, b))}</b></td>${last && parts.length > 1 ? `<td><b>${sum(p.scores)}</b></td>` : ''}</tr>`).join('');
+    return html + (last ? '' : '<tr class="gap"><td colspan="13"></td></tr>');
+  }).join('');
+  $('cardTitle').textContent = car ? `${car.ev.name}${isMatchEv(car.ev) ? ` · vs ${car.ev.opp}` : ''} · ${last ? 'Final' : `After ${n}`}` : last ? `${game.course.name} · Round complete` : `${game.course.name} · Hole ${n}`;
+  $('leaderboard').hidden = !car; $('card').classList.toggle('career', !!car);
+  let note = car && isMatchEv(car.ev) ? matchStatus(matchTally()) : game.h2h && game.h2h.oppScores ? h2hStatus() : `${toPar(tp)} through ${n}`;
+  cardActs = { next: () => startHole(game.holeIdx + 1), alt: null };
+  let nextLbl = `Tee off on hole ${holeNum(game.holeIdx + 1)}`, altLbl = '';
+  // a halved match goes to sudden death: extra holes, from the first tee again, until one is won
+  if (last && car && isMatchEv(car.ev)) { const t = matchTally(); if (t.me === t.them) {
+    const ot = holes.length - game.regHoles;
+    holes.push(game.course.holes[(game.holeBase + game.regHoles + ot) % game.course.holes.length]);     // a new hole each time
+    note = `All square after ${n}: sudden death`;
+    cardActs = { next: () => startHole(game.holeIdx + 1), alt: null };
+    if (car) $('leaderboard').innerHTML = matchHTML();
+    $('cardTitle').textContent = `${car.ev.name} · vs ${car.ev.opp} · All square`;
+    $('cardNote').textContent = note; $('cardNext').textContent = `Sudden death: hole ${holeNum(n)}`; $('cardAlt').hidden = true;
+    cardOpen();
+    return;
+  } }
+  if (last) {
+    bumpStat('rounds');
+    const reg = game.regHoles, regTotal = sum(game.scores.slice(0, reg)), regTp = regTotal - holes.slice(0, reg).reduce((a, h) => a + h.par, 0);
+    const key = game.course.key, whole = reg === game.course.holes.length && !game.holeBase, newRec = whole && noteRound(key, regTotal, regTp, game.scores.slice(0, reg), holes.slice(0, reg).map(h => h.par));     // records only for a full round
+    if (key === 'harbor' && whole) { const best = loadBest(); if (!best || regTotal < best.strokes) saveBest({ strokes: regTotal, toPar: regTp, date: new Date().toLocaleDateString('en-CA') }); }
+    if (game.hotd) {
+      $('cardTitle').textContent = `Hole of the Day · ${holes[0].name}, ${game.course.name}`;
+      note = `${total} (${toPar(tp)}) · posting…`;
+      nextLbl = 'Hole of the Day'; cardActs.next = goHotd; altLbl = 'Clubhouse'; cardActs.alt = goHome;
+      hotdFinish(total);
+    } else if (game.h2h) {
+      const m = game.h2h, mine = game.scores.slice();
+      $('cardTitle').textContent = m.opp ? `Head to Head · vs ${m.opp.name}` : 'Head to Head · your round is posted';
+      if (m.oppScores) $('cardTable').innerHTML += `<tr><th>${esc(m.opp.name)}</th>${m.oppScores.map(v => `<td>${v}</td>`).join('')}<td><b>${m.oppScores.reduce((a, b) => a + b, 0)}</b></td></tr>`;
+      note = m.opp ? 'Settling the match…' : 'Posting your round…';
+      nextLbl = 'Head to Head'; cardActs.next = goH2h; altLbl = 'Clubhouse'; cardActs.alt = goHome;
+      h2hSettle(m, mine).then(r => {
+        if (!$('card').hidden) $('cardNote').textContent = r.waiting
+          ? (r.failed ? "Couldn't reach the server: your round wasn't posted." : 'Posted. When someone near your rating plays it, the result and your new rating show up on the Head to Head screen.')
+          : `${r.result === 1 ? 'You win' : r.result === 0 ? `${m.opp.name} wins` : 'A draw'}, ${r.mine} to ${r.theirs} · rating ${profile.rating} (${r.delta >= 0 ? '+' : ''}${r.delta})${r.result === 1 ? ` · +${H2H_WIN} coins` : r.result === 0.5 ? ` · +${H2H_DRAW} coins` : ''}`;
+        refreshCoins();
+      });
+    } else if (car) {
+      const r = careerFinish();
+      note = r.note;
+      if (r.ok) { nextLbl = 'Continue'; cardActs.next = () => goCareer(); }
+      else { nextLbl = 'Try again'; cardActs.next = () => goGame('career', car.idx); }
+      altLbl = r.ok ? '' : 'Career'; cardActs.alt = () => goCareer();
+    } else {
+      const rec = profile.records['round_' + key];
+      note = `${toPar(tp)} · ${newRec ? 'new course record!' : `course record ${rec}`}`;
+      if (many) {                                   // friends: who won
+        const tots = game.players.map(p => sum(p.scores)), lo = Math.min(...tots), win = game.players.filter((p, k) => tots[k] === lo);
+        note = win.length > 1 ? `Tied at ${lo}: ${win.map(p => p.name).join(' and ')}` : `${win[0].name} wins with ${lo} (${toPar(lo - parPlayed)})`;
+      }
+      const again = game.players;
+      nextLbl = 'Back to the clubhouse'; cardActs.next = goHome;
+      altLbl = 'Play again'; cardActs.alt = () => goGame('round', key, again.map(p => ({ name: p.name, look: p.look, me: p.me, cpu: p.cpu })));
+    }
+  }
+  if (car) $('leaderboard').innerHTML = isMatchEv(car.ev) ? matchHTML() : leaderboardHTML(standings(), car.ev.cut, last) + (car.ev.type === 'team' ? teamLineHTML() : '');
+  if (game.hotd && last) $('leaderboard').hidden = false;
+  $('card').classList.toggle('hotd', !!(game.hotd && last));
+  $('cardNote').textContent = note;
+  $('cardNext').textContent = nextLbl;
+  $('cardAlt').textContent = altLbl; $('cardAlt').hidden = !altLbl;
+  cardOpen();
+}
+const closeCard = () => { overlay = null; $('card').hidden = true; document.activeElement.blur(); };
+$('cardNext').onclick = () => { closeCard(); cardActs.next(); };
+$('cardAlt').onclick = () => { closeCard(); if (cardActs.alt) cardActs.alt(); };
+
+/* ---------- the control columns ---------- */
+const clubMenu = $('clubMenu');
+CLUBS.forEach((c, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<span>${c.n}</span><small data-ci="${i}">${c.putter ? 'putt' : clubCarry(i) + ' yds'}</small>`;
+  b.onclick = () => { setClub(i); closeMenu(); };
+  clubMenu.appendChild(b);
+});
+const shotMenu = $('shotMenu');
+SHOTS.forEach((st, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<span>${st.n}</span><small>${st.about}</small>`;
+  b.onclick = () => { setShot(i); closeMenu(); };
+  shotMenu.appendChild(b);
+});
+$('ballBtn').onclick = e => { e.currentTarget.blur(); cycleBallPos(); };
+$('shotBtn').onclick = e => { if (!canSetUp()) return; const open = shotMenu.hidden; closeMenu(); shotMenu.hidden = !open; e.currentTarget.setAttribute('aria-expanded', open); e.currentTarget.blur(); };
+function closeMenu() { clubMenu.hidden = true; shotMenu.hidden = true; $('clubBtn').setAttribute('aria-expanded', false); $('shotBtn').setAttribute('aria-expanded', false); }
+$('clubBtn').onclick = e => { if (!canPick()) return; clubMenu.querySelectorAll('small[data-ci]').forEach(el => { const i = +el.dataset.ci; if (!CLUBS[i].putter) el.textContent = clubCarry(i) + ' yds'; }); shotMenu.hidden = true; clubMenu.hidden = !clubMenu.hidden; e.currentTarget.setAttribute('aria-expanded', !clubMenu.hidden); e.currentTarget.blur(); };
+addEventListener('pointerdown', e => { if (!e.target.closest('.clubs') && e.target !== cv) closeMenu(); });
+// step one club longer or shorter (the same as the up and down keys)
+$('clubUp').onclick = e => { e.currentTarget.blur(); setClub(game.club - 1); Sound.ui(); };
+$('clubDown').onclick = e => { e.currentTarget.blur(); setClub(game.club + 1); Sound.ui(); };
+function setPractice(on) {
+  game.practice = on; const b = $('practiceBtn'); b.setAttribute('aria-pressed', on); b.blur();
+  toast(on ? 'PRACTICE SWINGS ON' : 'PRACTICE SWINGS OFF'); Sound.ui();
+}
+$('practiceBtn').onclick = () => setPractice(!game.practice);
+$('mullBtn').onclick = e => { e.currentTarget.blur(); if (canMulligan()) useMulligan(); };
+// skip the ball's flight or roll and go straight to the next shot (which then waits a moment, see LOCK_MS)
+$('skipBtn').onclick = e => { e.currentTarget.blur(); if (canSkip()) { skipShot(performance.now()); Sound.ui(); } };
+function syncControls() {
+  requestAnimationFrame(placeCoinMini);
+  [...clubMenu.children].forEach((b, j) => { b.hidden = !myBag(j) || (j === PUTTER && game.mode === 'range'); });      // your bag (no putter on the range)
+  $('shotWrap').hidden = game.view === 'putt';
+  $('controls').classList.toggle('putt', game.view === 'putt');
+  document.querySelectorAll('[data-key]').forEach(el => { el.textContent = keyLbl(el.dataset.key); });
+}
+// keep a finger's moves and lift on the element it pressed, even if it slides off
+function capture(el, e) { try { el.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ } }
+const boardXY = e => [(e.clientX - BOARD.x) / BOARD.s, (e.clientY - BOARD.y) / BOARD.s];
+const fakeKey = (key = 'Enter', repeat = false) => ({ key, repeat, preventDefault() {} });
+
+/* ---------- the course: click to aim with a mouse; on phones and tablets, tap and hold anywhere to swing ---------- */
+let dragging = false, lastInput = 0, idleFrom = 0;
+const swingPtrs = new Set();
+cv.addEventListener('pointerdown', e => {
+  lastInput = performance.now();
+  if (screen !== 'game' || overlay) return;
+  if (!touchMode || e.pointerType === 'mouse') { dragging = true; capture(cv, e); gameClick(...boardXY(e)); return; }
+  e.preventDefault(); wake();
+  if (!clubMenu.hidden || !shotMenu.hidden) { closeMenu(); return; }      // the tap just closes the list
+  const [x, y] = boardXY(e);
+  if (game.view !== 'putt') {
+    if (insightClick(x, y)) return;                                      // the shot details card
+    if (canSetUp() && !fpBig && inInset(x, y)) { fpBig = true; Sound.ui(); return; }    // the golfer's view
+    if (canSetUp() && !fpBig && onArc(x, y)) { HUD.shapeDrag = { x, v: sw.shape }; dragging = true; capture(cv, e); return; }   // drag the arc to shape it
+    if (onDistHandle(x, y)) { HUD.distDrag = true; dragging = true; capture(cv, e); return; }                              // drag the landing spot
+  }
+  capture(cv, e); swingPtrs.add(e.pointerId);
+  onKeyDown(fakeKey(), true);
+});
+cv.addEventListener('pointermove', e => {
+  if (dragging && screen === 'game' && !overlay) gameAim(...boardXY(e));
+  else if (e.pointerType === 'mouse') { const q = boardXY(e), c = screen === 'game' && !overlay && canSetUp() && !fpBig ? (onArc(...q) ? 'ew-resize' : onDistHandle(...q) ? 'grab' : '') : ''; if (cv.style.cursor !== c) cv.style.cursor = c; }
+});
+['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, e => {
+  dragging = false; HUD.shapeDrag = null; HUD.distDrag = false;
+  if (swingPtrs.delete(e.pointerId)) onKeyUp(fakeKey(), true);
+}));
+cv.addEventListener('contextmenu', e => e.preventDefault());
+// the aim buttons (touch): a tap turns a little, holding keeps turning
+function holdKey(btn, key) {
+  let t0 = null, rep = null, on = false;
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault(); capture(btn, e); on = true; lastInput = performance.now();
+    onKeyDown(fakeKey(key), true);
+    t0 = setTimeout(() => { rep = setInterval(() => onKeyDown(fakeKey(key, true), true), 70); }, 300);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => btn.addEventListener(t, () => {
+    if (!on) return; on = false; clearTimeout(t0); clearInterval(rep);
+    onKeyUp(fakeKey(key), true);
+  }));
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+}
+holdKey($('aimL'), 'ArrowLeft'); holdKey($('aimR'), 'ArrowRight');
+function setTouch(on) {
+  if (touchMode === on) return;
+  touchMode = on; document.body.classList.toggle('touch', on);
+  $('soundHint').textContent = on ? 'Tap anywhere for sound' : 'Press any key for sound';
+}
+setTouch(matchMedia('(pointer: coarse)').matches);
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') setTouch(true); else if (e.pointerType === 'mouse') setTouch(false); }, { capture: true });
+
+/* ---------- input ---------- */
+let soundStarted = false;
+function wake() { Sound.init(); if (!soundStarted) { soundStarted = true; $('soundHint').hidden = true; } }
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.target.type === 'text') return; setTouch(false); lastInput = performance.now(); onKeyDown(e, false); });
+addEventListener('keyup', e => onKeyUp(e, false));
+function onKeyDown(e, fake) {
+  wake();
+  if (capturing) return captureKey(e);
+  if (!fake) { e = mapKey(e); if (!e) return; }
+  if (tutKey(e)) return;
+  if (screen === 'splash') { if (!e.repeat) splashStart(); return; }
+  if (screen === 'home') {
+    const i = menuButtons.indexOf(document.activeElement);
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step) { e.preventDefault(); menuButtons[(i + step + menuButtons.length) % menuButtons.length].focus(); Sound.ui(); }
+    return;                              // Enter presses the focused button
+  }
+  if (screen !== 'game') { if (e.key === 'Escape') goBack(); return; }
+  if (overlay) { if (e.key === 'Escape' && overlay === 'pause') resumeGame(); return; }
+  if (e.key === 'Escape') { closeMenu(); pauseGame(); return; }
+  gameKeyDown(e, performance.now());
+}
+function onKeyUp(e, fake) {
+  if (!fake) { e = mapKey(e); if (!e) return; }
+  if (tut.on && (tut.phase === 'demo' || tut.phase === 'intro')) return;     // the demo's swing is the game's, not yours
+  if (screen === 'game' && !overlay) gameKeyUp(e, performance.now());
+}
+addEventListener('pointerdown', wake, { capture: true });
+addEventListener('touchend', wake, { capture: true });
+addEventListener('blur', () => { if (screen === 'game') gameInterrupt(); });
+
+/* ---------- phones: a quiet nudge when nothing has happened for a while ---------- */
+function drawIdleHint(now) {
+  const putt = game.view === 'putt';
+  const ready = !overlay && !tut.on && !cpuTurn() && (putt ? pt.state === 'aim' && !game.waiting && !game.awaitNext : canSetUp() && sw.state === 'aim');
+  if (!touchMode || !ready) { idleFrom = now; return; }
+  const t = now - Math.max(idleFrom, lastInput) - 4500;
+  if (t < 0) return;
+  const a = Math.min(1, t / 800), cx = W / 2 + (putt || fpBig ? 0 : 70), cy = H * 0.56;
+  for (let i = 0; i < 3; i++) {
+    const k = (now / 1800 + i / 3) % 1;
+    ctx.strokeStyle = `rgba(255,255,255,${0.32 * a * (1 - k)})`; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, cy, 12 + k * 52, 0, Math.PI * 2); ctx.stroke();
+  }
+  ell(cx, cy, 5, 5, `rgba(255,255,255,${0.45 * a})`);
+  ctx.font = `600 12px ${FONT_UI}`; ctx.textAlign = 'center'; ctx.fillStyle = `rgba(243,234,216,${0.85 * a})`;
+  ctx.fillText(putt ? 'TAP AND HOLD ANYWHERE TO PUTT' : 'TAP AND HOLD ANYWHERE TO SWING', cx, cy + 86);
+}
+
+/* ---------- loop ---------- */
+let last = performance.now(), frame = 0;
+// the coins and SP badge sits top centre, unless the menu buttons reach that far: then just right of them
+function placeCoinMini() {
+  const m = $('coinMini'), tb = document.querySelector('.topbar'); if (!m || !tb) return;
+  m.style.left = ''; m.style.transform = '';
+  const r = tb.getBoundingClientRect(), w = m.offsetWidth;
+  if (r.right + 8 > innerWidth / 2 - w / 2) { m.style.left = Math.round(r.right + 8) + 'px'; m.style.transform = 'none'; }
+}
+addEventListener('resize', () => { fitCanvas(); placeCoinMini(); });
+function loop(now) {
+  try { frameStep(now); } catch (err) { console.error(err); ctx.setTransform(1, 0, 0, 1, 0, 0); }
+  requestAnimationFrame(loop);
+}
+// one frame; an error here is logged and the next frame carries on, so the game never freezes
+function frameStep(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t0 = performance.now();
+  if (frame++ % 30 === 0) fitCanvas();        // also catches moving to a screen with a different density
+  boardTransform();
+  ctx.save();
+  if (shake > 0.5) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= 0.88; } else shake = 0;
+  if (screen === 'game') { if (!overlay) gameUpdate(now, dt); drawGame(now); drawIdleHint(now); }
+  else drawHome(now);
+  drawFlash(now); drawParts(dt); drawWord(now);
+  ctx.restore();
+  if (screen === 'game') {
+    tutUpdate(now);
+    const sk = $('skipBtn'), can = canSkip() && !tut.on, lbl = cpuTurn() && !game.waiting ? 'Skip their shot ›' : game.awaitNext ? (game.view === 'putt' ? 'Next putt ›' : 'Next shot ›') : 'Skip ›';
+    if (sk.hidden === can) sk.hidden = !can;
+    const ab = $('aimBox'), aimOk = canSetUp() && !fpBig;
+    if (ab.classList.contains('off') === aimOk) ab.classList.toggle('off', !aimOk);
+    if (can && sk.textContent !== lbl) sk.textContent = lbl;
+    const mb = $('mullBtn'), mOk = canMulligan();
+    if (mb.hidden === mOk) mb.hidden = !mOk;
+    if (mOk && $('mullN').textContent !== String(profile.mulligans)) $('mullN').textContent = profile.mulligans;
+  }
+  pumpAwards(now);
+  watchPerf(performance.now() - t0);
+}
+fitCanvas();
+syncControls();
+bootSplash();
+requestAnimationFrame(loop);

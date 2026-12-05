@@ -1,0 +1,482 @@
+/* Tempo Tees: the course fills the window edge to edge. Controls and panels are quiet dark glass
+   over it: thin hairline borders, small caps, a serif for headings. */
+:root{--serif:ui-rounded,"SF Pro Rounded","Nunito","Hiragino Maru Gothic ProN","Varela Round","Arial Rounded MT Bold",system-ui,sans-serif;--ui:var(--serif);
+  --ink:#0f130f;--cream:#f3ead8;--gold:#e4c487;--green:#8fd19a;--glass:rgba(14,18,14,.46);--glass2:rgba(14,18,14,.78);--line:rgba(255,255,255,.16);
+  --gw:120px;--bs:1}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d0906;touch-action:manipulation;-webkit-text-size-adjust:100%}
+body{color:var(--cream);font:14px/1.45 var(--ui);-webkit-tap-highlight-color:transparent}
+canvas#c{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:crosshair}
+#stage{position:fixed;left:0;top:0;width:900px;height:600px;pointer-events:none}
+#stage > *{pointer-events:auto}
+#stage > .vertag,#stage > .menu{pointer-events:none}
+[hidden]{display:none!important}
+button{font-family:var(--ui);cursor:pointer;color:inherit}
+
+/* ---------- overlays on the board ---------- */
+.screen{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px}
+.menu{justify-content:flex-start;padding-top:29%;gap:9px;pointer-events:none}
+.menu > *{pointer-events:auto}
+.menu p{pointer-events:none}
+
+/* primary buttons: flat, quiet, editorial */
+.b-gold,.b-green,.b-blue,.b-plain{font:600 13px var(--ui);letter-spacing:.16em;text-transform:uppercase;color:var(--cream);
+  border:1px solid var(--line);border-radius:8px;padding:12px 28px;min-width:200px;background:var(--glass2);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 8px 24px rgba(0,0,0,.35);transition:background .15s,border-color .15s,transform .08s}
+.b-gold{background:rgba(42,74,48,.9);border-color:rgba(228,196,135,.55)}
+.b-gold:hover,.b-green:hover,.b-blue:hover,.b-plain:hover,.b-gold:focus-visible,.b-green:focus-visible,.b-blue:focus-visible,.b-plain:focus-visible{border-color:var(--gold);outline:none;background:rgba(52,88,58,.95)}
+.b-green:hover,.b-blue:hover,.b-plain:hover,.b-green:focus-visible,.b-blue:focus-visible,.b-plain:focus-visible{background:rgba(30,36,30,.92)}
+.b-gold:active,.b-green:active,.b-blue:active,.b-plain:active{transform:translateY(1px)}
+.b-gold:disabled,.b-plain:disabled{opacity:.4;cursor:default}
+.menu .b-gold{min-width:250px;padding:15px 30px;font-size:14px}
+.menu .b-green,.menu .b-blue{min-width:250px}
+.homelinks{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;justify-content:center}
+.b-link{font:600 11px var(--ui);letter-spacing:.18em;text-transform:uppercase;background:rgba(14,18,14,.38);border:1px solid transparent;border-radius:6px;padding:8px 12px;color:#f3ead8cc;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.b-link:hover,.b-link:focus-visible{color:#fff;border-color:var(--line);outline:none}
+.best{margin:6px 0 0;font:500 13px var(--ui);letter-spacing:.06em;color:var(--cream);text-shadow:0 1px 3px #000}
+.soft{margin:0;font-size:12px;color:#f3ead8aa;text-shadow:0 1px 2px #000}
+
+/* coins */
+.coins{display:inline-flex;align-items:center;gap:7px;font:600 13px var(--ui);letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.coin{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3c4,#e4b44c 55%,#a87a22);box-shadow:inset 0 0 0 1.5px #b7892c,0 1px 2px #0008}
+#coinBadge{position:absolute;right:14px;top:12px;padding:7px 12px;border-radius:999px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.coins .spdot{margin-left:6px;font:700 9px var(--ui);letter-spacing:.1em;padding:3px 6px;border-radius:999px;background:rgba(228,196,135,.18);color:var(--gold)}
+.creatorskills{width:100%;border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.creatorskills h3{margin:0;font:600 20px var(--serif);color:var(--cream)}
+.coins.mini{padding:4px 10px;border-radius:8px;background:var(--card);border:1.5px solid var(--cardEdge);color:var(--cardInk);font-size:11px;font-weight:800;box-shadow:0 2px 8px #0004}
+
+/* panels: dark glass with a serif heading */
+.panel{max-height:calc(100% - 12px);overflow:auto;background:rgba(12,15,12,.86);border:1px solid var(--line);border-radius:14px;padding:20px 26px;width:min(560px,94%);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px}
+.panel.narrow{width:min(380px,90%);align-items:center}
+.panel.wide{width:min(760px,96%)}
+.panel h2{margin:0;text-align:center;font:500 30px var(--serif);color:var(--cream);letter-spacing:.01em}
+.panelhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.panelhead h2{text-align:left}
+.panel label{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-weight:600;font-size:13px}
+.panel label input[type=range]{grid-column:1/-1;accent-color:var(--gold);width:100%}
+.panel output{color:var(--gold);font-variant-numeric:tabular-nums}
+.panel label.check{display:flex;align-items:center;gap:8px}
+.panel input[type=checkbox]{accent-color:var(--gold);width:16px;height:16px}
+.panel label small{font-weight:500;opacity:.65}
+.panel label.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.panel select{font:500 13px var(--ui);background:#1a1f1a;color:var(--cream);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+.note{margin:0;font-size:12px;opacity:.72;text-align:center}
+.note.big{font:500 19px var(--serif);opacity:1;color:var(--gold)}
+.note.ver{opacity:.45;font-size:11px}
+.buttons{display:flex;gap:10px;justify-content:center;margin-top:6px;flex-wrap:wrap}
+.buttons.col{flex-direction:column;align-items:stretch}
+.buttons button{min-width:0;padding:10px 22px}
+.buttons button.small{font-size:11px;padding:7px 14px}
+
+.keys summary{cursor:pointer;font-weight:600;font-size:13px}
+.keylist{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin-top:8px}
+.keyrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.keybtn{min-width:76px;font:600 12px var(--ui);color:var(--ink);background:var(--cream);border:0;border-radius:5px;padding:4px 8px}
+.keybtn.wait{background:var(--gold);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.6}}
+
+/* scorecard and leaderboard */
+.scorecard{border-collapse:separate;border-spacing:4px;margin:0 auto;font:600 15px var(--ui);text-align:center;font-variant-numeric:tabular-nums}
+.scorecard th{text-align:left;color:#f3ead899;padding-right:8px;font-weight:500;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+.scorecard td{min-width:32px;padding:5px 4px;background:rgba(255,255,255,.05);border-radius:6px}
+.sc{display:inline-grid;place-items:center;min-width:28px;height:28px;border-radius:50%}
+.scorecard tr.gap td{height:8px;padding:0;background:transparent}
+.sc.eagle{background:var(--gold);color:var(--ink)}
+.sc.birdie{border:1.5px solid var(--green);color:var(--green)}
+.sc.bogey{border:1.5px solid #e9a25d;border-radius:5px}
+.sc.double{border:1.5px solid #e8553f;border-radius:5px;outline:1.5px solid #e8553f;outline-offset:2px}
+.leaderboard{display:grid;grid-template-columns:auto 1fr auto auto;gap:2px 14px;font:500 13px var(--ui);font-variant-numeric:tabular-nums;max-height:46vh;overflow:auto}
+.leaderboard > div{padding:4px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
+.leaderboard .h{font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.6}
+.leaderboard .me{color:var(--gold);font-weight:700}
+.leaderboard .cut{border-bottom:1px dashed rgba(228,196,135,.7)}
+
+/* ---------- controls: a small row top right, the club dock bottom right (above the power bar).
+   In-game panels wear the scorecard look: cream card stock, green ink, a gold rule ---------- */
+:root{--card:#f4ecd9;--cardInk:#1f3a2a;--cardEdge:#2c4a33;--cardGold:#b89458}
+.controls{position:fixed;inset:0;pointer-events:none;z-index:5}
+.controls > *{pointer-events:auto}
+.topbar{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));display:flex;gap:6px;align-items:center}
+.dock{position:absolute;left:var(--axX,80%);transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:188px;display:flex;flex-direction:column;gap:6px;padding:7px;
+  background:var(--card);border:1.5px solid var(--cardEdge);border-radius:12px;box-shadow:0 0 0 3px var(--card),0 0 0 4px var(--cardGold),0 6px 18px #0005}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 6px;width:100%;min-height:34px;font:700 11px/1.2 var(--ui);letter-spacing:.1em;text-align:center;text-transform:uppercase;color:var(--cardInk);
+  background:#fffaf0;border:1.5px solid #2c4a3355;border-radius:8px;padding:6px 8px;
+  transition:background .15s,border-color .15s,color .15s;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.ctl:hover{background:#fff;border-color:var(--cardEdge)}
+.ctl:active{background:#e9dfc6}
+.ctl:disabled{opacity:.35;cursor:default}
+.ctl small.k{font-size:9px;letter-spacing:.06em;opacity:.6;border:1px solid #2c4a3355;border-radius:4px;padding:1px 4px}
+.ctl .lbl{opacity:.6}
+.ctl b{font-weight:800}
+.ctl[aria-pressed=true]{background:#2f6a3a;border-color:#2f6a3a;color:#f4ecd9}
+.ctl.sm{width:auto;min-height:28px;padding:4px 10px;font-size:10px;background:var(--card);border-color:var(--cardEdge);box-shadow:0 2px 8px #0004}
+.clubrow{display:flex;gap:5px;align-items:stretch}
+.controls:not(.putt) .dock{width:var(--axW,188px);box-sizing:border-box;padding:4px 9px 9px;background:none;border:0;box-shadow:none}
+.controls:not(.putt) .dock .ctl.arrow{width:28px}
+.controls:not(.putt) .clubctl b,.controls:not(.putt) .clubctl small{white-space:nowrap}
+.controls.putt .dock{left:auto;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));transform:none}
+.shotdock .ctl{min-height:30px}
+.topmid{position:absolute;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top))}
+.spmini{margin-left:8px;padding-left:8px;border-left:1px solid #2c4a3344;font-size:10px;letter-spacing:.08em}
+.spmini b{font-size:11px}
+.clubrow .clubs{flex:1}
+.ctl.arrow{width:34px;flex:none;font-size:12px;padding:0}
+.clubctl{flex-direction:column;gap:1px;min-height:44px}
+.clubctl b{font-size:13px;letter-spacing:.08em}
+.clubctl small{font-size:10px;opacity:.65;letter-spacing:.08em}
+.touch .skip{position:absolute;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));width:auto;min-width:150px;min-height:40px;background:var(--card);border-color:var(--cardEdge);box-shadow:0 0 0 3px var(--card),0 0 0 4px var(--cardGold),0 4px 12px #0005}
+.clubs{position:relative}
+.aimrow{display:flex;align-items:center;gap:6px}
+.aimrow .ctl{min-height:40px;width:46px;font-size:15px}
+.aimbox.off{visibility:hidden}
+.aimbox{position:absolute;left:var(--aimX,40%);transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));padding:5px;background:var(--card);border:1.5px solid var(--cardEdge);border-radius:10px;box-shadow:0 4px 12px #0005}
+.aimlbl{font:700 9px var(--ui);letter-spacing:.16em;text-transform:uppercase;opacity:.7;color:var(--cardInk)}
+.touchonly{display:none!important}
+.touch .touchonly{display:flex!important}
+.touch .ctl small.k{display:none}
+
+/* club and shot lists: a centered sheet */
+.clubMenu{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,auto);grid-template-columns:1fr 1fr;gap:2px 10px;
+  width:min(520px,92vw);max-height:92vh;overflow:auto;padding:10px;background:rgba(12,15,12,.92);border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.6);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.clubMenu button{display:flex;justify-content:space-between;gap:6px;font:500 13px var(--ui);background:transparent;border:0;border-radius:6px;padding:8px 10px;text-align:left}
+.clubMenu button:hover{background:rgba(255,255,255,.07)}
+.clubMenu button.on{background:rgba(52,110,66,.8)}
+.clubMenu small{opacity:.6}
+.shotMenu{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:1fr;width:min(400px,92vw)}
+.clubMenu button:disabled{opacity:.3;cursor:default;background:transparent}
+
+/* ---------- version, welcome, coach, iPhone tip ---------- */
+.vertag{position:absolute;right:14px;bottom:8px;margin:0;font:500 10px var(--ui);letter-spacing:.2em;color:#f3ead899;text-shadow:0 1px 2px #000}
+.welcome{text-align:center}
+.coach{position:absolute;top:9%;left:50%;transform:translateX(-50%);width:min(440px,60%);padding:12px 16px 10px;border-radius:12px;
+  background:rgba(12,15,12,.88);border:1px solid rgba(228,196,135,.5);box-shadow:0 16px 40px rgba(0,0,0,.5);font-size:13px;line-height:1.45;z-index:3;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.coach h3{margin:0 0 4px;font:500 19px var(--serif);color:var(--gold)}
+.coach p{margin:0}
+.coach kbd{font:600 11px var(--ui);background:var(--cream);color:var(--ink);border-radius:4px;padding:1px 6px}
+.coach .c-on{color:#6fe08a}.coach .c-early{color:#ff7a63}.coach .c-late{color:#6aa8ff}
+.cb .coach .c-on{color:#fff}.cb .coach .c-early{color:#ffb000}.cb .coach .c-late{color:#4fa8ff}
+.coach.at-r{left:auto;right:max(14px,env(safe-area-inset-right));transform:none;width:min(380px,44%)}
+.tutfocus{outline:3px solid #e4c487;outline-offset:4px;border-radius:12px;animation:tutpulse .9s ease-in-out infinite alternate}
+@keyframes tutpulse{from{outline-color:#ffd67a77;box-shadow:0 0 10px 3px #ffd67a55}to{outline-color:#ffd67a;box-shadow:0 0 26px 10px #ffd67aaa}}
+.coachbtns{display:flex;gap:10px;justify-content:center;margin-top:10px}
+.coachbtns button{min-width:0;padding:8px 20px}
+.coachskip{position:absolute;top:8px;right:10px;background:none;border:0;color:#f3ead888;font:600 10px var(--ui);letter-spacing:.1em;text-transform:uppercase;padding:2px}
+.iostip{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;width:min(560px,92%);
+  padding:8px 10px 8px 14px;border-radius:10px;background:rgba(12,15,12,.88);border:1px solid var(--line);font:500 12px var(--ui);z-index:4}
+.iostip button{flex:none;background:none;border:0;font-size:22px;line-height:1;padding:0 4px}
+
+/* award toast: slides in at the top */
+.awardtoast{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:12px;
+  background:rgba(12,15,12,.9);border:1px solid rgba(228,196,135,.6);box-shadow:0 14px 40px rgba(0,0,0,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  animation:toastIn .35s ease-out;pointer-events:none}
+.awardtoast .t{font:500 16px var(--serif);color:var(--gold)}
+.awardtoast .d{font-size:11px;opacity:.75}
+.awardtoast .c{font:700 13px var(--ui);color:#ffe7a6;white-space:nowrap}
+.awardtoast .medal{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3c4,#e4b44c 60%,#a87a22);box-shadow:inset 0 0 0 2px #b7892c}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* ---------- shop ---------- */
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:8px}
+.tabs button{font:600 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;background:none;border:1px solid transparent;border-radius:6px;padding:6px 10px;opacity:.65}
+.tabs button.on{opacity:1;border-color:var(--line);background:rgba(255,255,255,.05)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.item{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03)}
+.item h4{margin:0;font:500 16px var(--serif)}
+.item p{margin:0;font-size:12px;opacity:.7;flex:1}
+.item .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}
+.item button{font:600 11px var(--ui);letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--line);background:rgba(52,110,66,.6);border-radius:6px;padding:6px 12px}
+.item button:disabled{background:transparent;opacity:.5;cursor:default}
+.item.eq{border-color:rgba(143,209,154,.6)}
+.item .play{background:rgba(255,255,255,.06)}
+
+/* ---------- awards ---------- */
+.records{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.rec{padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.rec b{display:block;font:500 20px var(--serif);color:var(--gold)}
+.rec span{font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.65}
+.awardlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
+.aw{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.03);opacity:.45}
+.aw.got{opacity:1;background:rgba(228,196,135,.08)}
+.aw .medal{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid rgba(255,255,255,.3)}
+.aw.got .medal{border:0;background:radial-gradient(circle at 35% 35%,#fff3c4,#e4b44c 60%,#a87a22)}
+.aw b{display:block;font-size:13px}
+.aw small{font-size:11px;opacity:.7}
+
+/* ---------- career and courses ---------- */
+.careerlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.careerlist li{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.03)}
+.careerlist li .n{font:500 15px var(--serif);opacity:.6;text-align:center}
+.careerlist li b{display:block;font:500 16px var(--serif)}
+.careerlist li small{font-size:11px;opacity:.7}
+.careerlist li .st{font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.75}
+.careerlist li.done .st{color:var(--green)}
+.careerlist li.next{border:1px solid rgba(228,196,135,.6);background:rgba(228,196,135,.08)}
+.careerlist li.locked{opacity:.4}
+.courselist{display:flex;flex-direction:column;gap:8px}
+.course{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);text-align:left}
+.course b{display:block;font:500 18px var(--serif)}
+.course small{opacity:.7;font-size:12px}
+.course .go{font:600 11px var(--ui);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+.course:hover{border-color:var(--gold)}
+.course.locked{opacity:.55}
+
+/* ---------- golfer creator ---------- */
+.creatorgrid{display:grid;grid-template-columns:170px 1fr;gap:16px;align-items:start}
+.preview{display:flex;flex-direction:column;gap:8px;align-items:center;position:sticky;top:0}
+#avatarCv{width:160px;height:260px;image-rendering:pixelated;border-radius:10px;background:linear-gradient(#25402c,#18281c);border:1px solid var(--line)}
+.lookrows{display:flex;flex-direction:column;gap:8px}
+.lrow{display:grid;grid-template-columns:76px 1fr;gap:8px;align-items:center}
+.lrow > span{font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.65}
+.lrow input[type=text]{font:500 14px var(--ui);background:#1a1f1a;color:var(--cream);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
+.opts{display:flex;flex-wrap:wrap;gap:4px}
+.opts button{font:500 12px var(--ui);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:6px;padding:5px 9px}
+.opts button.on{border-color:var(--gold);background:rgba(228,196,135,.14)}
+.opts button.lock{opacity:.4}
+.swatches{display:flex;flex-wrap:wrap;gap:5px}
+.swatches button{width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.25);padding:0}
+.swatches button.on{outline:2px solid var(--gold);outline-offset:2px}
+
+/* ---------- phone sideways: tighter ---------- */
+.rotate{display:none}
+@media (pointer:coarse) and (orientation:portrait) and (max-width:700px){
+  .rotate{display:flex;position:fixed;inset:0;z-index:50;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#0d0906f2;color:var(--cream);font:500 18px var(--serif);text-align:center;padding:30px}
+  .rotate div{font-size:48px;color:var(--gold)}
+}
+@media (max-height:540px){
+  .panel{padding:12px 16px;gap:8px}
+  .panel h2{font-size:22px}
+  .b-gold,.b-green,.b-blue,.b-plain{padding:9px 18px;min-width:0;font-size:12px}
+  .menu{padding-top:24%;gap:6px}
+  .menu .b-gold,.menu .b-green,.menu .b-blue{min-width:210px;padding:10px 20px}
+  .ctl{min-height:28px;font-size:10px;padding:4px 6px;letter-spacing:.08em}
+  .ctl.sm{min-height:26px;padding:3px 8px;font-size:9px}
+  .dock{width:150px;gap:3px;padding:4px}
+  .controls:not(.putt) .dock{padding:2px 5px 5px}
+  .controls:not(.putt) .clubrow{gap:3px}
+  .controls:not(.putt) .dock .ctl.arrow{width:20px;font-size:10px}
+  .controls:not(.putt) .clubctl{padding:3px 2px}
+  .controls:not(.putt) .clubctl b{font-size:10px;letter-spacing:.04em}
+  .clubctl{min-height:30px}
+  .clubctl b{font-size:11px}
+  .clubctl small{font-size:9px}
+  .shotdock .ctl{min-height:24px}
+  .ctl.arrow{width:30px}
+  .aimrow .ctl{min-height:34px}
+  .coach{top:66px;font-size:12px;width:min(420px,60%);padding:8px 12px}
+  .coach h3{font-size:16px}
+  .iostip{font-size:11px;bottom:6px}
+  .creatorgrid{grid-template-columns:120px 1fr}
+  #avatarCv{width:110px;height:179px}
+  .item{padding:8px 10px}
+}
+/* career scorecard on short screens: the leaderboard matters most, so the hole-by-hole card goes */
+@media (max-height:540px){
+  #card.career .scorecard{display:none}
+  .leaderboard{max-height:none}
+}
+
+/* the padlock on locked items */
+.lockic{display:inline-block;width:.8em;height:.95em;vertical-align:-.08em;margin-right:.35em;opacity:.85}
+
+/* skill points and skills */
+.sp{display:inline-block;font:700 10px var(--ui);letter-spacing:.08em;padding:1px 6px;border-radius:999px;background:rgba(143,209,154,.18);border:1px solid rgba(143,209,154,.55);color:#cdf3d4}
+.awardtoast .medal.spm{background:radial-gradient(circle at 35% 35%,#e6ffe9,#6fbf7d 60%,#2f6a3a);box-shadow:inset 0 0 0 2px #3f8a4e}
+.skilllist{display:flex;flex-direction:column;gap:8px}
+.skill{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03)}
+.skill b{display:block;font:500 17px var(--serif)}
+.skill small{font-size:12px;opacity:.7}
+.pips{display:flex;gap:4px}
+.pips i{width:12px;height:12px;border-radius:3px;border:1px solid rgba(255,255,255,.3)}
+.pips i.on{background:var(--gold);border-color:var(--gold)}
+.skill button{font:600 11px var(--ui);letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line);background:rgba(52,110,66,.6);border-radius:6px;padding:7px 12px}
+.skill button:disabled{background:transparent;opacity:.5;cursor:default}
+
+/* career calendar */
+.calnav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.calnav b{font:500 18px var(--serif)}
+.calnav button{width:34px;height:30px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:18px;line-height:1}
+.calnav button:disabled{opacity:.3}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.dow{font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.55;text-align:center;padding-bottom:2px}
+.day{min-height:46px;border-radius:6px;background:rgba(255,255,255,.03);padding:3px 5px;text-align:left;display:flex;flex-direction:column;gap:1px;border:1px solid transparent;font:inherit}
+.day.blank{background:transparent}
+.day .dn{font-size:11px;opacity:.55}
+.day .en{font-size:10.5px;line-height:1.15}
+.day.ev{cursor:pointer;background:rgba(228,196,135,.08);border-color:rgba(228,196,135,.25)}
+.day.ev.done{background:rgba(143,209,154,.1);border-color:rgba(143,209,154,.35)}
+.day.ev.next{border-color:var(--gold)}
+.day.ev.locked{opacity:.55}
+.day.ev.match .en::after{content:' · 1v1';opacity:.7}
+.day.ev.lesson .en::after{content:' · lesson';opacity:.7}
+.day.ev.pick{outline:2px solid var(--gold);outline-offset:1px}
+.calevent{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03)}
+.calevent b{font:500 18px var(--serif)}
+.calevent small{font-size:12px;opacity:.75}
+.calevent .wager{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:4px}
+.calevent .wager small{margin-right:4px}
+.calevent .wager button{font:700 11px var(--ui);padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit}
+.calevent .wager button.on{background:var(--gold);color:#1f2a1c;border-color:var(--gold)}
+.calevent .st.done{color:var(--green);opacity:1}.calevent .st.next{color:var(--gold);opacity:1}
+.pnames{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pnames input{font:500 13px var(--ui);background:#1a1f1a;color:var(--cream);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:130px}
+.pnames .note{width:100%;text-align:left}
+#coursePick .lrow{grid-template-columns:70px 1fr}
+@media (max-height:540px){ .day{min-height:34px} .day .en{font-size:9.5px} }
+
+/* ---------- 0.14: title screen, new home buttons, Hole of the Day, Head to Head, challenges ---------- */
+.splash{justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 45%,rgba(12,15,12,.15),rgba(12,15,12,.65));cursor:pointer}
+.splash .logo{display:flex;flex-direction:column;align-items:center;line-height:.86;text-shadow:0 4px 24px #000a}
+.splash .l1{font:500 84px var(--serif);color:var(--cream);letter-spacing:.02em}
+.splash .l2{font:700 40px var(--ui);color:var(--gold);letter-spacing:.5em;margin-right:-.5em}
+.splash .tag{margin:4px 0 0;font:500 15px var(--ui);letter-spacing:.2em;text-transform:uppercase;opacity:.85;text-shadow:0 1px 4px #000}
+.splash .beats{display:flex;gap:14px;margin:6px 0}
+.splash .beats i{width:12px;height:12px;border-radius:50%;background:var(--gold);opacity:.25;animation:beat 1.6s infinite}
+.splash .beats i:nth-child(2){animation-delay:.2s}.splash .beats i:nth-child(3){animation-delay:.4s}.splash .beats i:nth-child(4){animation-delay:.6s}
+@keyframes beat{0%,100%{opacity:.25;transform:scale(.8)}12%{opacity:1;transform:scale(1.25)}30%{opacity:.4;transform:scale(1)}}
+.splash .load{width:220px;height:4px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}
+.splash .load div{height:100%;width:0;background:var(--gold);transition:width .1s}
+.splash .go{margin:8px 0 0;font:600 13px var(--ui);letter-spacing:.18em;text-transform:uppercase;animation:blink 1.4s infinite}
+.menurow{display:flex;gap:9px;pointer-events:auto}
+.menu .b-blue.half{min-width:0;width:120.5px;padding-left:8px;padding-right:8px;font-size:11px;letter-spacing:.1em}
+.hotdhole{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04)}
+.hotdhole b{font:500 24px var(--serif);color:var(--gold)}
+.hotdhole small{font-size:12px;opacity:.85}
+.hotdhole small.pay{opacity:.6;font-size:11px}
+.hotdboard{grid-template-columns:auto 1fr auto auto;max-height:34vh}
+.h2hrating{display:flex;align-items:baseline;gap:10px;justify-content:center}
+.h2hrating b{font:500 52px var(--serif);color:var(--gold);line-height:1}
+.h2hrating small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.6}
+.h2hrating span{font:600 13px var(--ui);margin-left:12px}
+.h2hlist{max-height:30vh}
+.challenges{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.chal{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--cream);font:500 12px var(--ui);cursor:pointer}
+.chal:hover:not([disabled]),.chal:focus-visible{border-color:var(--gold);outline:none;background:rgba(52,88,58,.5)}
+.chal b{font:600 14px var(--ui);display:flex;gap:6px;align-items:center}
+.chal small{opacity:.75;font-size:11.5px}
+.chal .prize{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.chal.done{border-color:rgba(143,209,154,.45)}
+.chal.done .prize{color:var(--green)}
+.chal.locked{opacity:.45;cursor:default}
+.item h4 .held{font:600 11px var(--ui);color:var(--gold);margin-left:6px}
+.swatches button.lock{position:relative;opacity:.55}
+.swatches button.lock .lockic{width:9px;height:11px;color:#111;opacity:.8}
+.ctl.mull b{font-weight:800;margin:0 2px}
+/* award toasts sit to the left, over the course, clear of the coins and skill points at the top */
+.awardtoast{left:max(14px,env(safe-area-inset-left));top:34%;transform:none}
+@media (max-height:540px){
+  .splash .l1{font-size:56px}.splash .l2{font-size:28px}
+  .challenges{gap:5px}.chal{padding:6px 9px}
+  .menu .b-blue.half{width:102px}
+}
+.awardtoast{animation:toastL .35s ease-out}
+@keyframes toastL{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:none}}
+.awardtoast{top:52%}
+.clubrow .clubs{min-width:0}
+.controls:not(.putt) .clubctl{min-width:0;overflow:hidden}
+.controls:not(.putt) .clubctl{padding-left:3px;padding-right:3px}
+.controls:not(.putt) .clubctl b{max-width:100%;white-space:normal;line-height:1.1;letter-spacing:.04em;text-align:center}
+.controls:not(.putt) .dock .ctl.arrow{width:24px}
+.controls:not(.putt) .clubctl b{letter-spacing:.02em}
+
+/* the lesson's spotlight: the coach card moves out of the way, the HTML part it means glows */
+.coach.at-m{top:38%}
+.tutfocus{outline:4px solid #ffd67a !important;outline-offset:5px;border-radius:12px;animation:tutpulse .8s ease-in-out infinite alternate;position:relative;z-index:5}
+.tutdim .topbar > :not(.tutfocus),.tutdim #coinMini{opacity:.4;transition:opacity .2s}
+.tutdim:not([data-tutf=meter]):not([data-tutf=club]):not([data-tutf=shot]) .controls:not(.putt) .dock{opacity:.4}
+.tutdim .aimbox{opacity:.4}
+.controls:not(.putt) .dock{bottom:calc(var(--dockB,0px) + max(10px,env(safe-area-inset-bottom)))}
+
+/* the home menu's clubhouse link, the × that closes a screen, the skills screen's headings */
+.menu .b-link.club{min-width:250px;margin-top:2px;padding:10px 12px;font-size:12px}
+.panel{position:relative}
+.xclose{position:absolute;top:6px;right:10px;width:auto;min-width:0;height:auto;margin:0;padding:2px 4px;border:0;border-radius:0;background:none;box-shadow:none;color:#f3ead8;opacity:.4;font:300 20px/1 var(--ui);cursor:pointer;z-index:3}
+.xclose:hover,.xclose:focus-visible{opacity:.9;background:none;outline:none}
+.subhead{margin:6px 0 2px;font:500 17px var(--serif);color:var(--gold)}
+.clubbtns button{min-width:220px}
+#practice .creatorskills{margin-top:14px}
+.panelhead{padding-right:36px}
+
+/* Hole of the Day: the hole, today's conditions, the spread of scores, the analytics */
+.hotdhole .hname{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.hotdhole .hname b{font:500 24px var(--serif);color:var(--gold)}
+.hotdhole .hname span{font:600 12px var(--ui);letter-spacing:.12em;text-transform:uppercase;opacity:.8}
+.hfacts{display:flex;gap:18px;margin:6px 0;flex-wrap:wrap}
+.hfacts span{font:700 14px var(--ui)}
+.hfacts small{display:block;font:600 9px var(--ui);letter-spacing:.14em;text-transform:uppercase;opacity:.6}
+.hotdhole .pay{display:block;opacity:.6;margin-top:2px}
+.hplace{margin:10px 0 6px;font-size:14px}
+.hplace b{color:var(--gold);font-size:18px}
+.hdist{display:flex;flex-direction:column;gap:3px}
+.drow{display:grid;grid-template-columns:92px 1fr 44px 30px;align-items:center;gap:8px;font:600 12px var(--ui)}
+.drow span small{opacity:.6;font-weight:600;margin-left:3px}
+.drow .bar{height:12px;background:#ffffff14;border-radius:6px;overflow:hidden}
+.drow .bar i{display:block;height:100%;background:#6f9c63;border-radius:6px}
+.drow.me .bar i{background:var(--gold)}
+.drow.me{color:var(--gold)}
+.drow b{text-align:right}
+.drow em{font:700 9px var(--ui);letter-spacing:.12em;text-transform:uppercase;font-style:normal}
+.hhl{margin-top:8px}
+.hotdwrap{grid-column:1/-1;text-align:left}
+.hotdwrap h4{margin:10px 0 4px;font:600 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;opacity:.75}
+.sgrow{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 6px}
+.sgrow div{background:#ffffff0d;border-radius:8px;padding:5px 6px}
+.sgrow small{display:block;font:600 8.5px var(--ui);letter-spacing:.1em;text-transform:uppercase;opacity:.65}
+.sgrow b{font:800 14px var(--ui)}
+.sgrow .tot{background:#e4c48722}
+.up{color:#7fdc8f}.down{color:#ff8b72}
+.shotlist{margin:0;padding-left:20px;font:500 12px var(--ui)}
+.shotlist li{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+.shotlist li.best{color:var(--gold)}
+.shotlist i{opacity:.7;font-style:normal}
+.sgnotes{margin-top:4px}
+.ctl.sm[aria-pressed=true]{background:#2f6a3a;border-color:#2f6a3a;color:#f4ecd9}
+.coach.at-l{left:max(14px,env(safe-area-inset-left));transform:none;top:22%;width:min(420px,52%)}
+/* the home menu: seven choices, so it starts higher and the pairs sit side by side */
+.menu{padding-top:22%;gap:7px}
+.menu .b-gold,.menu .b-green{min-width:280px}
+.menu .b-blue.half{width:136.5px;font-size:11px;letter-spacing:.08em;white-space:nowrap;padding:11px 6px}
+.menu .b-link.club{min-width:0;padding:7px 18px}
+@media (max-height:500px){.menu{padding-top:19%;gap:5px}.menu .b-gold,.menu .b-green{min-width:240px}.menu .b-blue.half{width:117.5px;font-size:10px;padding:9px 4px}}
+#card.hotd .leaderboard{max-height:none;overflow:visible;display:block}
+#card.hotd .panel{width:min(660px,96%)}
+.course .go small{display:block;font-size:9px;letter-spacing:.06em;opacity:.75;margin-top:2px}
+.course.locked b{opacity:.75}
+
+/* ball position (a skill): a slim row under the shot type */
+.balldock{display:flex;align-items:center;justify-content:center;gap:6px;padding:5px 8px;font-size:11px}
+.balldock .lbl{opacity:.65;text-transform:uppercase;letter-spacing:.1em;font-size:9px}
+.controls.putt .balldock{display:none}
+.awardtoast.tap{cursor:pointer;pointer-events:auto}
+.awardtoast .go{font:700 10px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:#9fe0a8;margin-top:2px}
+/* all-time stats */
+.statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 4px}
+.stile{background:#ffffff0d;border-radius:10px;padding:8px 10px;text-align:left}
+.stile small{display:block;font:600 9px var(--ui);letter-spacing:.12em;text-transform:uppercase;opacity:.65}
+.stile b{display:block;font:800 18px var(--ui);margin-top:2px}
+.stile.big b{font:500 28px var(--serif);color:var(--gold)}
+.stile i{display:block;font:500 10.5px var(--ui);font-style:normal;opacity:.7;margin-top:2px}
+@media (max-height:500px){.statgrid{grid-template-columns:repeat(5,1fr);gap:6px}.stile.big b{font-size:22px}}
+/* career home base: the scene, who's talking, what's next, and the quick links */
+.hub{display:flex;flex-direction:column;gap:8px}
+.scene{position:relative;display:flex;gap:10px;align-items:stretch}
+#sceneCv{width:300px;height:142px;border-radius:10px;border:1px solid var(--line);image-rendering:pixelated;flex:none}
+.talk{flex:1;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);min-height:0}
+.talk b{font:600 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.talk p{margin:0;font:500 14px/1.4 var(--ui);flex:1}
+.talk button{align-self:flex-end;padding:6px 14px;font-size:11px}
+.hublinks{display:flex;gap:6px;flex-wrap:wrap}
+.hublinks button{flex:1;min-width:0;padding:8px 6px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:inherit;font:600 11px var(--ui);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.hublinks button:hover,.hublinks button:focus-visible{border-color:var(--gold);outline:none}
+.hublinks b{color:#9fe0a8}
+.leaderboard .mate{color:#bfe6c4}
+.leaderboard .teamline{text-align:center;color:var(--gold)}
+@media (max-height:500px){#sceneCv{width:240px;height:113px}.talk p{font-size:12.5px}.hub{gap:5px}}
+/* award toasts: on the right, between the scorecard and the lie panel, clear of the meter column on the left */
+.awardtoast{left:auto;right:max(14px,env(safe-area-inset-right));top:40%;animation:toastR .35s ease-out}
+@keyframes toastR{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+/* the coach's card: centred in the open course, right of the meter and golfer's view column */
+.coach{left:calc((var(--axX,150px) + var(--axW,280px) / 2 + 100vw) / 2);width:min(440px,calc(100vw - var(--axX,150px) - var(--axW,280px) / 2 - 40px))}
+.coach.at-r{left:auto;width:min(380px,44%)}
