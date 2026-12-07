@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tempo Tees</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#120a05">
+<meta name="apple-mobile-web-app-title" content="Tempo Tees">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="img/icon-180.png"><link rel="icon" href="img/icon-192.png">
+<link rel="stylesheet" href="css/app.css?v=0.24.0">
+</head><body>
+<!-- the course fills the whole window; the 900×600 board (HUD, menus) sits in #stage, placed by fitCanvas -->
+<canvas id="c" width="900" height="600"></canvas>
+<div id="stage">
+
+  <!-- the title screen while the course loads -->
+  <section id="splash" class="screen splash">
+    <div class="logo"><span class="l1">Tempo</span><span class="l2">Tees</span></div>
+    <p class="tag">Golf, played to a beat</p>
+    <div class="beats" id="splashBeats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <p id="splashGo" class="go" hidden>Press any key to start</p>
+  </section>
+
+  <nav id="home" class="screen menu" aria-label="Main menu">
+    <!-- 0.21: one clean list -->
+    <div class="mlist">
+      <button data-go="round" class="mi">Quick Round<span class="arr">›</span></button>
+      <button data-go="career" class="mi">Career<span class="arr">›</span></button>
+      <button data-go="range" class="mi">Practice<span class="arr">›</span></button>
+      <button data-go="online" class="mi soon">Online<span class="tag">Soon</span></button>
+      <i class="mrule"></i>
+      <button data-go="clubhouse" class="mi">My Golfer<span class="arr">›</span></button>
+      <button data-go="settings" class="mi">Settings<span class="arr">›</span></button>
+    </div>
+    <p id="best" class="best"></p>
+    <p id="soundHint" class="soft">Press any key for sound</p>
+  </nav>
+  <!-- the clubhouse: the shop, your golfer, your awards, the settings -->
+  <section id="clubhouse" class="screen" hidden>
+    <div class="panel narrow">
+      <h2>My Golfer</h2>
+      <div class="buttons col clubbtns">
+        <button data-club="creator" class="b-gold">Edit Golfer</button>
+        <button data-club="skills" class="b-green">Skills</button>
+        <button data-club="shop" class="b-blue">Pro Shop</button>
+        <button data-club="stats" class="b-blue">Stats</button>
+        <button data-club="awards" class="b-blue">Awards</button>
+      </div>
+      <div class="buttons"><button class="b-plain back">Back</button></div>
+    </div>
+  </section>
+  <div id="coinBadge" class="coins badge" hidden>
+    <span class="seg"><i class="coin"></i><b id="coinCount">0</b></span>
+    <span class="seg lv"><small>Level</small><b id="spBadge">1</b><i class="xpbar"><i id="xpBadge"></i></i></span>
+    <span class="seg"><small>Skill pts</small><b id="spBadgeN">0</b></span>
+  </div>
+  <div id="iosTip" class="iostip" hidden>
+    <span>iPhone Safari can't hide its bars from a web page. For true full screen: tap <b>Share</b> <span aria-hidden="true">⬆︎</span> then <b>Add to Home Screen</b>, and play from the icon.</span>
+    <button id="iosTipX" aria-label="Dismiss">×</button>
+  </div>
+  <p id="verTag" class="vertag">ALPHA · v0.24.0</p>
+
+
+  <aside id="coach" class="coach" hidden aria-live="polite">
+    <div id="coachBody"></div>
+    <button id="coachSkip" class="coachskip">Skip lesson</button>
+  </aside>
+
+  <!-- the golfer: who you are on the course -->
+  <section id="meet" class="screen" hidden>
+    <div class="panel meet">
+      <div class="meethead"><canvas id="meetCv" width="56" height="56"></canvas><div><b>Coach Alvarez</b><small>Willow Brook High · Golf</small></div></div>
+      <div id="meetLog" class="meetlog" aria-live="polite"></div>
+      <div id="meetAns" class="meetans"></div>
+    </div>
+  </section>
+  <section id="creator" class="screen" hidden>
+    <div class="panel wide creator">
+      <h2>Your golfer</h2>
+      <p id="creatorNote" class="note" hidden></p>
+      <div class="creatorgrid">
+        <div class="preview"><canvas id="avatarCv" width="160" height="260"></canvas><button id="lookRandom" class="b-plain small">Surprise me</button></div>
+        <div id="lookRows" class="lookrows"></div>
+      </div>
+      <div class="buttons"><button id="creatorDone" class="b-gold">Done</button></div>
+    </div>
+  </section>
+
+
+  <!-- the pro shop -->
+  <section id="shop" class="screen" hidden>
+    <div class="panel wide">
+      <div class="panelhead"><h2>Pro Shop</h2><div class="coins inline"><b id="shopCoins">0</b></div></div>
+      <div id="shopTabs" class="tabs" role="tablist"></div>
+      <div id="shopItems" class="items"></div>
+      <div class="buttons"><button class="b-gold back">Back</button></div>
+    </div>
+  </section>
+
+  <!-- accomplishments and records -->
+  <section id="awards" class="screen" hidden>
+    <div class="panel wide">
+      <div class="panelhead"><h2>Awards</h2><p id="awardsCount" class="note"></p></div>
+      <div id="records" class="records"></div>
+      <div id="awardList" class="awardlist"></div>
+      <div class="buttons"><button class="b-gold back">Back</button></div>
+    </div>
+  </section>
+
+  <!-- all-time stats: every hole you've played, added up -->
+  <section id="statsScreen" class="screen" hidden>
+    <div class="panel wide">
+      <div class="panelhead"><h2>All-time stats</h2><p id="statsSub" class="note"></p></div>
+      <div id="statGrid" class="statgrid"></div>
+      <div class="buttons"><button class="b-gold back">Back</button></div>
+    </div>
+  </section>
+
+  <!-- career: the season calendar, from high school to the tour -->
+  <section id="career" class="screen" hidden>
+    <div class="panel wide cal">
+      <div class="panelhead"><h2 id="careerTitle">Career</h2><p id="careerSub" class="note"></p></div>
+      <div id="hub" class="hub">
+        <div class="scene"><canvas id="sceneCv" width="360" height="170"></canvas>
+          <div class="talk"><b id="talkWho"></b><p id="talkText"></p><button id="talkNext" class="b-plain">Next ›</button></div>
+        </div>
+        <div id="hubNext" class="calevent"></div>
+        <div class="hublinks">
+          <button data-hub="shop">Pro Shop</button><button data-hub="creator">My Golfer</button><button data-hub="skills">Skills <b id="hubSp"></b></button><button data-hub="stats">Stats</button><button data-hub="green">Practice Green</button><button data-hub="cal">Calendar</button>
+        </div>
+      </div>
+      <div id="calView" hidden>
+        <div class="calnav"><button id="calPrev" aria-label="Previous month">‹</button><b id="calMonth"></b><button id="calNext" aria-label="Next month">›</button></div>
+        <div id="calGrid" class="calgrid"></div>
+        <div id="calEvent" class="calevent"></div>
+      </div>
+      <div class="buttons"><button class="b-plain back">Back</button><button id="careerPlay" class="b-gold">Play</button></div>
+    </div>
+  </section>
+
+  <!-- quick round: pick a course -->  <!-- quick round: pick a course -->
+  <section id="coursePick" class="screen" hidden>
+    <div class="panel">
+      <h2>Quick Round</h2>
+      <div class="lrow"><span>Players</span><div class="opts" id="playerCount"></div></div>
+      <div id="playerNames" class="pnames"></div>
+      <div id="courseList" class="courselist"></div>
+      <div class="buttons"><button class="b-plain back">Back</button></div>
+    </div>
+  </section>
+
+  <!-- Hole of the Day: one hole, everyone, three tries -->
+  <section id="hotd" class="screen" hidden>
+    <div class="panel wide">
+      <div class="panelhead"><h2>Hole of the Day</h2><p id="hotdSub" class="note"></p></div>
+      <div id="hotdHole" class="hotdhole"></div>
+      <div id="hotdBoard" class="hotdboard"></div>
+      <p id="hotdNote" class="note"></p>
+      <div class="buttons"><button class="b-plain back">Back</button><button id="hotdPlay" class="b-gold">Play</button></div>
+    </div>
+  </section>
+
+  <!-- Head to Head: rated matches against other players -->
+  <section id="h2h" class="screen" hidden>
+    <div class="panel">
+      <div class="panelhead"><h2>Head to Head</h2><p id="h2hSub" class="note"></p></div>
+      <div id="h2hRating" class="h2hrating"></div>
+      <p id="h2hNote" class="note"></p>
+      <div id="h2hList" class="leaderboard h2hlist"></div>
+      <div class="buttons"><button class="b-plain back">Back</button><button id="h2hPlay" class="b-gold">Find a match</button></div>
+    </div>
+  </section>
+
+  <!-- skills: the challenges that unlock shots and earn skill points, and where to spend the points -->
+  <section id="practice" class="screen" hidden>
+    <div class="panel wide">
+      <div class="panelhead"><h2>Skills</h2><p id="practiceSub" class="note"></p></div>
+      <div id="creatorSkills" class="creatorskills">
+        <div class="panelhead"><h3>Training</h3><p id="spCount" class="note"></p></div>
+        <p class="note">Every new level brings a skill point. Spend them here, between rounds; each level of a skill costs one point more than the last.</p>
+        <div id="skillList" class="skilllist"></div>
+      </div>
+      <h3 class="subhead" style="margin-top:14px">Skill challenges</h3>
+      <p class="note">Coming soon: each challenge is being rebuilt as its own mini-game. Clearing one will unlock a new shot for good.</p>
+      <div id="challengeList" class="challenges"></div>
+      <div class="buttons"><button class="b-plain back">Back</button></div>
+    </div>
+  </section>
+
+  <section id="settings" class="screen" hidden>
+    <div class="panel">
+      <h2>Settings</h2>
+      <label>Backswing tempo <output id="backBpmOut"></output><input type="range" id="backBpm" min="60" max="160" step="1"></label>
+      <label>Downswing tempo <output id="downBpmOut"></output><input type="range" id="downBpm" min="150" max="480" step="5"></label>
+      <p class="note" id="ratio"></p>
+      <p class="note">Your tempo is yours: set the backswing and downswing to whatever feels natural. The Tempo Lab lets you turn two dials and hit balls with the new tempo straight away.</p>
+      <div class="buttons"><button id="tempoLabBtn" class="b-gold">Open the Tempo Lab</button></div>
+      <label>Music <output id="musicOut"></output><input type="range" id="music" min="0" max="1" step="0.05"></label>
+      <label>Sound effects <output id="sfxOut"></output><input type="range" id="sfx" min="0" max="1" step="0.05"></label>
+      <label class="check"><input type="checkbox" id="metroDefault"> Metronome clicks during the swing</label>
+      <label class="check"><input type="checkbox" id="colorblind"> Colorblind-friendly colors <small>(amber, blue and white timing markers, with shapes)</small></label>
+      <label class="row">Graphics <select id="gfx"><option value="auto">Auto: sharp, eases off on slow devices</option><option value="high">Always sharp</option><option value="low">Fast, for older computers</option></select></label>
+      <details class="keys"><summary>Keyboard keys</summary>
+        <div id="keyList" class="keylist"></div>
+        <div class="buttons"><button id="resetKeys" class="b-plain small">Reset keys</button></div>
+      </details>
+      <div class="buttons"><button id="replayTut" class="b-plain">Replay the lesson</button><button id="resetSettings" class="b-plain">Reset</button><button id="settingsBack" class="b-gold">Back</button></div>
+      <p class="note" id="stats"></p>
+      <p class="note ver" id="ver"></p>
+    </div>
+  </section>
+
+  <section id="pause" class="screen" hidden>
+    <div class="panel narrow">
+      <h2>Paused</h2>
+      <div class="buttons col"><button id="resume" class="b-gold">Resume</button><button id="restart" class="b-plain">Restart</button><button id="quit" class="b-plain">Back to the clubhouse</button></div>
+    </div>
+  </section>
+
+  <section id="card" class="screen" hidden>
+    <div class="panel">
+      <h2 id="cardTitle"></h2>
+      <div class="paper">
+        <div id="cardHead" class="cardhead"></div>
+        <table id="cardTable" class="scorecard"></table>
+        <div class="cardsign"><span>Scorer</span><span>Attest</span></div>
+      </div>
+      <div id="leaderboard" class="leaderboard" hidden></div>
+      <p id="cardNote" class="note big"></p>
+      <div class="buttons"><button id="cardAlt" class="b-plain" hidden></button><button id="cardSkills" class="b-green" hidden></button><button id="cardNext" class="b-gold"></button></div>
+    </div>
+  </section>
+</div>
+
+<!-- the controls float over the course in a column on each side -->
+<div id="tempoLab" class="tempolab" hidden>
+  <h3>Tempo Lab</h3>
+  <div class="dials">
+    <div class="dialbox"><small>Backswing</small><div class="dial" id="labBackDial"><b id="labBack">100</b><span>bpm</span></div>
+      <div class="dialbtns"><button data-lab="back" data-d="-5">− slower</button><button data-lab="back" data-d="5">faster +</button></div></div>
+    <div class="dialbox"><small>Downswing</small><div class="dial" id="labDownDial"><b id="labDown">300</b><span>bpm</span></div>
+      <div class="dialbtns"><button data-lab="down" data-d="-10">− slower</button><button data-lab="down" data-d="10">faster +</button></div></div>
+  </div>
+  <p id="labNote" class="note"></p>
+  <div class="buttons"><button id="labReset" class="b-plain">Defaults</button><button id="labDone" class="b-gold">Done</button></div>
+</div>
+<div id="pgBar" class="pgbar" hidden>
+  <div class="seg"><button id="pgChip">Chip</button><button id="pgPutt">Putt</button></div>
+  <button id="pgPlace" class="pgplace">Place ball</button><span id="pgTip"></span>
+</div>
+<div id="controls" class="controls" hidden>
+  <div class="topbar">
+    <div id="coinMini" class="coins mini" title="Money, level and skill points"><b id="coinMiniCount">0</b><span class="spmini"><b id="lvMini">LV 1</b><i class="xpbar"><i id="xpMini"></i></i></span><span class="spmini spsec"><b id="spMini">0 SP</b></span></div>
+    <button id="mullBtn" class="ctl sm mull" hidden>Mulligan <b id="mullN">0</b> <small class="k">M</small></button>
+    <button id="menuBtn" class="ctl sm">Menu <small class="k" data-key="pause">Esc</small></button>
+  </div>
+  <div class="dock" id="dock">
+    <button id="practiceBtn" class="practicelink" aria-pressed="false" title="Practice swing: swing without hitting the ball">practice swing <small class="k" data-key="practice">P</small></button>
+    <div class="clubrow">
+      <button id="clubUp" class="ctl arrow" title="Club up: a longer club (↑)" aria-label="Club up">▲</button>
+      <div class="clubs" id="clubWrap">
+        <button id="clubBtn" class="ctl clubctl" aria-haspopup="true" aria-expanded="false" title="Choose a club"><b id="clubName"></b><small id="clubCarry"></small></button>
+        <div id="clubMenu" class="clubMenu" hidden></div>
+      </div>
+      <button id="clubDown" class="ctl arrow" title="Club down: a shorter club (↓)" aria-label="Club down">▼</button>
+    </div>
+    <div class="clubs shotdock" id="shotWrap">
+      <button id="shotBtn" class="ctl" aria-haspopup="true" aria-expanded="false" title="Shot type"><span class="lbl">Shot</span> <b id="shotName">Full</b> <small class="k" data-key="shot">Q</small></button>
+      <div id="shotMenu" class="clubMenu shotMenu" hidden></div>
+    </div>
+    <button id="ballBtn" class="ctl balldock" hidden title="Ball position in your stance: forward flies higher, back stays lower"><span class="lbl">Ball</span> <b id="ballName">Middle</b> <small class="k" data-key="ball">B</small></button>
+  </div>
+  <div class="aimrow aimbox touchonly" id="aimBox"><button id="aimL" class="ctl" aria-label="Aim left">◀</button><span class="aimlbl">Aim</span><button id="aimR" class="ctl" aria-label="Aim right">▶</button></div>
+  <button id="skipBtn" class="ctl skip" hidden>Skip ›</button>
+</div>
+<div id="awardToast" class="awardtoast" hidden></div>
+<div id="levelUp" class="levelup" hidden></div>
+<div id="rotate" class="rotate" aria-hidden="true"><div>⟳</div><p>Turn your phone sideways to play</p></div>
+
+<script src="js/settings.js?v=0.24.0"></script>
+<script src="js/profile.js?v=0.24.0"></script>
+<script src="js/audio.js?v=0.24.0"></script>
+<script src="js/draw.js?v=0.24.0"></script>
+<script src="js/holes.js?v=0.24.0"></script>
+<script src="js/turf.js?v=0.24.0"></script>
+<script src="js/holedesigns.js?v=0.24.0"></script>
+<script src="js/courses.js?v=0.24.0"></script>
+<script src="js/swing.js?v=0.24.0"></script>
+<script src="js/wind.js?v=0.24.0"></script>
+<script src="js/scenery.js?v=0.24.0"></script>
+<script src="js/avatar.js?v=0.24.0"></script>
+<script src="js/insight.js?v=0.24.0"></script>
+<script src="js/fpview.js?v=0.24.0"></script>
+<script src="js/game.js?v=0.24.0"></script>
+<script src="js/putting.js?v=0.24.0"></script>
+<script src="js/analytics.js?v=0.24.0"></script>
+<script src="js/online-config.js?v=0.24.0"></script>
+<script src="js/online.js?v=0.24.0"></script>
+<script src="js/players.js?v=0.24.0"></script>
+<script src="js/career.js?v=0.24.0"></script>
+<script src="js/challenges.js?v=0.24.0"></script>
+<script src="js/tutorial.js?v=0.24.0"></script>
+<script src="js/screens.js?v=0.24.0"></script>
+<script src="js/main.js?v=0.24.0"></script>
+<script src="js/overview.js?v=0.24.0"></script>
+<script src="js/editor.js?v=0.24.0"></script>
+</body></html>
